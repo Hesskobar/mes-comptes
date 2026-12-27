@@ -208,7 +208,12 @@ async function convert(k){for(const[id,o]of Object.entries(plain())){const e=awa
 function lock(){if(local||!key)return;key=null;turn++;items={};ready=false;filter=null;undo=null;ed=null;$('toast').hidden=true;if($('dlg').open)$('dlg').close();
  for(const i of['a','n'])$(i).value='';for(const i of['fix','var','nxt','cats','his','tin','tfix','tvar','day','fT','fS','rT','nextT'])$(i).textContent='';$('rest').textContent='…';$('liq').style.transform='translateY(108px)';$('jar').setAttribute('aria-label','Bocal');$('pn').value='';go('home');gfile=null;render();gate('open')}
 $('lock').onclick=lock;
-document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.now();else if(away&&Date.now()-away>120000)lock()});
+// Verrouillage : 30 s après être sorti de l'appli, ou 3 min sans y toucher. Le contenu est masqué dès qu'on en sort.
+let used=Date.now(),out=0;for(const t of['pointerdown','keydown','scroll'])addEventListener(t,()=>{used=Date.now()},{capture:true,passive:true});
+const idle=()=>{if(key&&(document.hidden?Date.now()-away>=30000:Date.now()-used>=180000))lock()};setInterval(idle,5000);
+document.addEventListener('visibilitychange',()=>{document.documentElement.classList.toggle('away',document.hidden);
+ if(document.hidden){away=Date.now();clearTimeout(out);out=setTimeout(idle,30500)}else{if(away&&Date.now()-away>=30000)lock();used=Date.now()}});
+addEventListener('pageshow',()=>document.documentElement.classList.toggle('away',document.hidden));
 $('gf').onsubmit=async e=>{e.preventDefault();if($('gok').disabled)return;
  const c=$('code').value,mode=gmode,say=t=>{$('gbad').textContent=t;$('gbad').hidden=!t};
  if(mode==='set'&&c.trim().length<12)return say('Choisis au moins 12 caractères, par exemple quatre mots sans rapport.');
