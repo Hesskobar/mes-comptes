@@ -44,7 +44,7 @@ const newMeta=async code=>{const salt=rnd(16);return{...await seal(await kek(cod
 const openMeta=async(code,o)=>aes(await unseal(await kek(code,un(o.salt),o.iter),'meta',o));
 const isEnc=o=>o&&typeof o.iv==='string'&&typeof o.ct==='string';
 // Face ID : une clé d'accès (WebAuthn PRF) fournit un secret qui protège, lui aussi, la clé de chiffrement.
-const canFace=!!(self.PublicKeyCredential&&navigator.credentials?.create);let step=null;
+const canFace=!!(self.PublicKeyCredential&&navigator.credentials?.create);let step=null,len=0;
 const fkey=async out=>S.deriveKey({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(32),info:te.encode('mes-comptes face')},await S.importKey('raw',out,'HKDF',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 const ask=async(id,salt)=>{const c=await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id}],userVerification:'required',extensions:{prf:{eval:{first:salt}}}}});const o=c.getClientExtensionResults().prf?.results?.first;if(!o)throw Error('prf');return o};
 async function faceOn(code){
@@ -177,7 +177,7 @@ function restore(l){const ops=Object.entries(l).filter(([id,o])=>/^o[a-z0-9]+$/.
 const plain=()=>Object.fromEntries(Object.entries(raw).filter(([id,o])=>id!=='meta'&&valid(o)));
 function gate(mode){
  if(!mode||mode!=='face')step=null;
- gmode=mode;const n=Object.keys(plain()).length;if(!mode)document.activeElement?.blur();$('gate').hidden=!mode;$('code').value=$('code2').value='';$('gbad').hidden=true;see(false);
+ gmode=mode;const n=Object.keys(plain()).length;if(!mode)document.activeElement?.blur();$('gate').hidden=!mode;$('code').value=$('code2').value='';len=0;$('gbad').hidden=true;see(false);
  if(!mode)return;const set=mode==='set';
  $('gt').textContent=set?'Choisis ton code secret':mode==='file'?'Fichier chiffré':mode==='face'?'Activer Face ID':'Mes comptes';
  $('gp').textContent=set?'Il chiffre tes comptes sur cet appareil et reste ta clé de secours, même avec Face ID. Si tu l’oublies, personne ne pourra les récupérer : note-le dans Mots de passe.':mode==='face'?'Tape ton code une dernière fois. L’iPhone va ensuite créer une clé d’accès : enregistre-la dans l’app Mots de passe d’Apple, pas dans Bitwarden ni une autre app.':mode==='file'?'Tape le code qui protégeait tes comptes quand tu as fait cette sauvegarde.':'Tape ton code secret pour ouvrir tes comptes.';
@@ -192,6 +192,8 @@ $('gface').onclick=async()=>{const f=raw.meta?.fid;if(!f)return;$('gbad').hidden
  try{const k=await aes(await unseal(await fkey(await ask(un(f.id),un(f.salt))),'fid',f));await convert(k);key=k;gate('');await refresh()}
  catch{$('gbad').textContent='Face ID n’a pas abouti. Réessaie, ou tape ton code.';$('gbad').hidden=false}finally{$('gface').disabled=false}};
 function see(v){for(const i of['code','code2'])$(i).type=v?'text':'password';$('gsee').textContent=v?'Masquer le code':'Afficher le code'}
+// Un gestionnaire de mots de passe (Bitwarden, Apple…) remplit le code d'un coup : on ouvre alors sans attendre.
+$('code').oninput=()=>{const n=$('code').value.length;if(gmode==='open'&&n-len>=8&&!$('gok').disabled)setTimeout(()=>{if(gmode==='open'&&$('code').value)$('gf').requestSubmit()},150);len=n};
 $('gsee').onclick=()=>see($('code').type==='password');
 $('gno').onclick=()=>{gfile=null;gate('')};
 $('gcopy').onclick=async()=>{try{const w=await claude.use('downloads');if(!w)throw 0;await w.save({filename:'mes-comptes-non-chiffre-'+iso()+'.json',data:JSON.stringify({app:KEY,items:plain()},null,1)})}catch{$('gbad').textContent='La copie n’a pas été enregistrée.';$('gbad').hidden=false}};
@@ -224,7 +226,7 @@ $('gf').onsubmit=async e=>{e.preventDefault();if($('gok').disabled)return;
   let k;try{k=await openMeta(c,meta)}catch{throw Error('code')}
   try{await convert(k)}catch{throw Error('net')}
   key=k;gate('');await refresh()
- }catch(x){if(mode==='face'){if(x.message==='again'){$('gok').dataset.t='Confirmer avec Face ID';return say('Encore une étape : touche le bouton pour confirmer.')}return say(x.message==='code'?'Ce n’est pas le bon code.':x.message==='prf'?'Cette clé d’accès ne permet pas de chiffrer. Recommence en choisissant Mots de passe (Apple) au lieu de Bitwarden. Il faut aussi iOS 18 ou plus récent.':'Face ID n’a pas été activé. Réessaie en choisissant Mots de passe (Apple).')}
+ }catch(x){if(mode==='face'){if(x.message==='again'){$('gok').dataset.t='Confirmer avec Face ID';return say('Encore une étape : touche le bouton pour confirmer.')}return say(x.message==='code'?'Ce n’est pas le bon code.':x.message==='prf'?'Cette clé d’accès ne permet pas de chiffrer. Recommence en choisissant Mots de passe (Apple), ou laisse Bitwarden remplir ton code à l’ouverture. Pour Face ID, il faut aussi iOS 18 ou plus récent.':'Face ID n’a pas été activé. Réessaie en choisissant Mots de passe (Apple).')}
   say(x.message==='net'?'L’enregistrement a échoué, rien n’est perdu. Recommence.':mode==='set'?'Le chiffrement a échoué, rien n’est perdu. Recommence.':'Ce n’est pas le bon code.');
   if(mode==='set'&&raw.meta){gate('open');say('L’opération a été interrompue. Retape ton code pour terminer.')}}
  finally{$('gok').disabled=false;if(gmode===mode)$('gok').textContent=$('gok').dataset.t||lab;delete $('gok').dataset.t}};

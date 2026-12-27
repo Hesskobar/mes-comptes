@@ -1,5 +1,5 @@
 // Garde l'appli disponible hors connexion. VERSION change à chaque mise à jour.
-const VERSION='comptes-7eef4ca12d',FILES=['./','index.html','app.js?v=7eef4ca12d','gabarito.woff2','figtree.woff2','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const VERSION='comptes-b5bb3e8fcb',FILES=['./','index.html','app.js?v=b5bb3e8fcb','gabarito.woff2','figtree.woff2','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 const fill=()=>caches.open(VERSION).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'}))));
 self.addEventListener('install',e=>e.waitUntil(fill().then(()=>self.skipWaiting())));
 // Ne supprime que ses propres caches : d'autres applis partagent la même adresse.
