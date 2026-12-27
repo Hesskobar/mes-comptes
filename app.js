@@ -49,7 +49,7 @@ const fkey=async out=>S.deriveKey({name:'HKDF',hash:'SHA-256',salt:new Uint8Arra
 const ask=async(id,salt)=>{const c=await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id}],userVerification:'required',extensions:{prf:{eval:{first:salt}}}}});const o=c.getClientExtensionResults().prf?.results?.first;if(!o)throw Error('prf');return o};
 async function faceOn(code){
  if(!step){const o=raw.meta;let dek;try{dek=await unseal(await kek(code,un(o.salt),o.iter),'meta',o)}catch{throw Error('code')}
-  const salt=rnd(32),c=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:'Mes comptes'},user:{id:rnd(16),name:'Mes comptes',displayName:'Mes comptes'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'required',userVerification:'required'},extensions:{prf:{eval:{first:salt}}}}});
+  const salt=rnd(32),c=await navigator.credentials.create({publicKey:{challenge:rnd(32),timeout:90000,hints:['client-device'],rp:{name:'Mes comptes'},user:{id:rnd(16),name:'Mes comptes',displayName:'Mes comptes'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'required',userVerification:'required'},extensions:{prf:{eval:{first:salt}}}}});
   const x=c.getClientExtensionResults().prf;if(!x||!x.enabled&&!x.results)throw Error('prf');step={dek,salt,id:new Uint8Array(c.rawId),out:x.results?.first}}
  let out=step.out;if(!out)try{out=await ask(step.id,step.salt)}catch(e){throw e.message==='prf'?e:Error('again')}
  const f={...await seal(await fkey(out),'fid',step.dek),id:b64(step.id),salt:b64(step.salt)};await unseal(await fkey(out),'fid',f);
@@ -180,7 +180,7 @@ function gate(mode){
  gmode=mode;const n=Object.keys(plain()).length;if(!mode)document.activeElement?.blur();$('gate').hidden=!mode;$('code').value=$('code2').value='';$('gbad').hidden=true;see(false);
  if(!mode)return;const set=mode==='set';
  $('gt').textContent=set?'Choisis ton code secret':mode==='file'?'Fichier chiffré':mode==='face'?'Activer Face ID':'Mes comptes';
- $('gp').textContent=set?'Il chiffre tes comptes sur cet appareil et reste ta clé de secours, même avec Face ID. Si tu l’oublies, personne ne pourra les récupérer : note-le dans Mots de passe.':mode==='face'?'Tape ton code une dernière fois. L’iPhone va ensuite créer une clé d’accès : accepte de l’enregistrer.':mode==='file'?'Tape le code qui protégeait tes comptes quand tu as fait cette sauvegarde.':'Tape ton code secret pour ouvrir tes comptes.';
+ $('gp').textContent=set?'Il chiffre tes comptes sur cet appareil et reste ta clé de secours, même avec Face ID. Si tu l’oublies, personne ne pourra les récupérer : note-le dans Mots de passe.':mode==='face'?'Tape ton code une dernière fois. L’iPhone va ensuite créer une clé d’accès : enregistre-la dans l’app Mots de passe d’Apple, pas dans Bitwarden ni une autre app.':mode==='file'?'Tape le code qui protégeait tes comptes quand tu as fait cette sauvegarde.':'Tape ton code secret pour ouvrir tes comptes.';
  $('g2').hidden=!set;$('gcopy').hidden=!set||!n;$('gno').hidden=mode!=='file'&&mode!=='face';const fc=mode==='open'&&canFace&&!!raw.meta?.fid;$('gface').hidden=!fc;$('inst').hidden=true;for(const i of['g1','gsee','gok'])$(i).hidden=false;
  $('code').autocomplete=set?'new-password':'current-password';$('gok').textContent=set?'Chiffrer mes comptes':mode==='file'?'Restaurer':mode==='face'?'Continuer':'Ouvrir';
  if(!S){$('gbad').textContent='Ce navigateur ne permet pas le chiffrement. Mets-le à jour.';$('gbad').hidden=false}
@@ -224,7 +224,7 @@ $('gf').onsubmit=async e=>{e.preventDefault();if($('gok').disabled)return;
   let k;try{k=await openMeta(c,meta)}catch{throw Error('code')}
   try{await convert(k)}catch{throw Error('net')}
   key=k;gate('');await refresh()
- }catch(x){if(mode==='face'){if(x.message==='again'){$('gok').dataset.t='Confirmer avec Face ID';return say('Encore une étape : touche le bouton pour confirmer.')}return say(x.message==='code'?'Ce n’est pas le bon code.':x.message==='prf'?'Cet appareil ne permet pas de chiffrer avec Face ID. Il faut iOS 18 ou plus récent.':'Face ID n’a pas été activé. Réessaie.')}
+ }catch(x){if(mode==='face'){if(x.message==='again'){$('gok').dataset.t='Confirmer avec Face ID';return say('Encore une étape : touche le bouton pour confirmer.')}return say(x.message==='code'?'Ce n’est pas le bon code.':x.message==='prf'?'Cette clé d’accès ne permet pas de chiffrer. Recommence en choisissant Mots de passe (Apple) au lieu de Bitwarden. Il faut aussi iOS 18 ou plus récent.':'Face ID n’a pas été activé. Réessaie en choisissant Mots de passe (Apple).')}
   say(x.message==='net'?'L’enregistrement a échoué, rien n’est perdu. Recommence.':mode==='set'?'Le chiffrement a échoué, rien n’est perdu. Recommence.':'Ce n’est pas le bon code.');
   if(mode==='set'&&raw.meta){gate('open');say('L’opération a été interrompue. Retape ton code pour terminer.')}}
  finally{$('gok').disabled=false;if(gmode===mode)$('gok').textContent=$('gok').dataset.t||lab;delete $('gok').dataset.t}};
